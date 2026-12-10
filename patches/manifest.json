@@ -1,0 +1,52 @@
+{
+  "patches": [
+    {
+      "name": "0001-preserve-struct-net-move-gencursor-to-pernet.patch",
+      "sha256": "e8ffbe907edd00089523b19fb1a827ad9e6d48627ecc537431cb24f492c7fc2e",
+      "files": [
+        "include/net/net_namespace.h",
+        "include/net/netfilter/nf_tables.h",
+        "net/netfilter/nf_tables_api.c",
+        "net/netfilter/nf_tables_core.c"
+      ],
+      "purpose": "The host kernel keeps struct netns_nftables inside struct net. That field is part of the frozen host ABI, so a module built against a different struct layout would write past it. Move gencursor out of struct net and into struct nftables_pernet (which already lives in net_generic), then read and write it through nft_pernet(). struct nftables_pernet plus nf_tables_net_id and nft_pernet() are hoisted above their first use. base_seq is already per-net on 6.12.23, so it needs no change."
+    },
+    {
+      "name": "0002-nft-chain-nat-inet-family-ops-adapter.patch",
+      "sha256": "e7142fda87d63a7dfc46b4c474a4fa88a45490c42c4ecd27fdd4e32bb4970f83",
+      "files": [
+        "include/net/netfilter/nf_tables.h",
+        "net/netfilter/nf_tables_api.c",
+        "net/netfilter/nft_chain_nat.c"
+      ],
+      "purpose": "The inet NAT chain type registers a single nf_hook_ops through nf_nat_inet_register_fn(). That helper is not exported on every SM8850 KMI. Register the IPv4 and IPv6 ops directly with the exported per-family helpers instead, and give the chain type a chain_alloc_size so the base chain is allocated with room for both ops."
+    },
+    {
+      "name": "0003-flowtable-private-pernet-host-abi.patch",
+      "sha256": "9493b4f9ca9ef1e1609de5943eaa3fbf5b9ca8572e4b00b3ed7897439897110e",
+      "files": [
+        "include/net/net_namespace.h",
+        "include/net/netns/conntrack.h",
+        "include/net/netns/flow_table.h",
+        "include/net/netfilter/nf_flow_table.h",
+        "net/netfilter/nf_flow_table_core.c",
+        "net/netfilter/nf_flow_table_procfs.c",
+        "net/netfilter/nf_conntrack_proto_tcp.c",
+        "net/netfilter/nf_conntrack_proto_udp.c",
+        "net/netfilter/nf_conntrack_standalone.c",
+        "net/netfilter/nf_tables_api.c"
+      ],
+      "purpose": "The host kernel keeps struct netns_ft in struct net and offload_timeout inside nf_tcp_net and nf_udp_net, all of which are frozen host ABI. Move the flow-table per-net data and both offload timeouts into a module-private pernet_operations with its own id and size, read them through nf_flow_table_pernet(), drop the two sysctls that would otherwise point at host memory, and export nf_tables_net_id so the modules resolve it at load time."
+    }
+  ],
+  "order": [
+    "0001-preserve-struct-net-move-gencursor-to-pernet.patch",
+    "0002-nft-chain-nat-inet-family-ops-adapter.patch",
+    "0003-flowtable-private-pernet-host-abi.patch"
+  ],
+  "baseline": {
+    "repository": "https://github.com/Alkaid-x/android_kernel_common_sm8850",
+    "branch": "v1",
+    "commit": "c2c864a53ba7d0577267c4a69590bd9a540ced58"
+  }
+}

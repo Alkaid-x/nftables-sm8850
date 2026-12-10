@@ -1,0 +1,6 @@
+id=nftables-sm8850
+name=SM8850 nftables LKM
+version=1.0
+versionCode=1
+author=Alkaid-x (ported from NEURAX-FX/ohmylkm nftables-mt6989)
+description=Loads 24 adapted SM8850 nftables modules at post-fs-data, including inet NAT, software flow offload, bridge rules, and TPROXY/socket. Does not enable hardware offload or change firewall rules.

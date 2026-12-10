@@ -1,0 +1,32 @@
+# build artefacts
+/output/
+/work/
+/dist/
+*.o
+*.ko
+*.mod
+*.mod.c
+*.cmd
+*.symvers
+modules.order
+Module.symvers
+
+# reports produced by build-modules.sh (logs + json are machine-local)
+reports/logs/
+reports/abi-port-built-module-exports.symvers
+reports/abi-port-build-results.json
+reports/config-diff.txt
+
+# local inputs that must never be committed
+inputs/Module.symvers
+inputs/target.config
+inputs/boot-image/
+
+# editor / OS noise
+*.orig
+*.rej
+*.swp
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

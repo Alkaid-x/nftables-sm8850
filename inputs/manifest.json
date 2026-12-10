@@ -1,0 +1,64 @@
+{
+  "name": "nftables-sm8850",
+  "upstream": {
+    "repository": "https://github.com/NEURAX-FX/ohmylkm",
+    "directory": "nftables-mt6989",
+    "upstream_kernel_release": "6.1.115-android14-oki-xiaoxiaow"
+  },
+  "kernel": {
+    "repository": "https://github.com/Alkaid-x/android_kernel_common_sm8850.git",
+    "branch": "v1",
+    "commit": "c2c864a53ba7d0577267c4a69590bd9a540ced58",
+    "makefile_version": "6.12.23",
+    "defconfig": "arch/arm64/configs/gki_defconfig",
+    "localversion": "-Brokestar"
+  },
+  "target_release": "[set at build time from the device kernel.release]",
+  "expected_vermagic": "[set at build time from the device Module.symvers]",
+  "module_count": 24,
+  "module_order": [
+    "nf_tables",
+    "nft_ct",
+    "nft_nat",
+    "nft_chain_nat",
+    "nft_masq",
+    "nft_limit",
+    "nft_redir",
+    "nft_log",
+    "nft_fib",
+    "nft_reject",
+    "nft_fib_ipv4",
+    "nft_reject_ipv4",
+    "nft_fib_ipv6",
+    "nft_reject_ipv6",
+    "nft_fib_inet",
+    "nft_reject_inet",
+    "nf_flow_table",
+    "nf_flow_table_inet",
+    "nft_flow_offload",
+    "nf_conntrack_bridge",
+    "nft_meta_bridge",
+    "nft_reject_bridge",
+    "nft_tproxy",
+    "nft_socket"
+  ],
+  "required_abi_config": {
+    "CONFIG_MODVERSIONS": "y",
+    "CONFIG_CFI_CLANG": "y",
+    "CONFIG_LTO_NONE": "y",
+    "CONFIG_DEBUG_INFO_BTF": "y",
+    "CONFIG_MODULE_SIG_FORCE": "n"
+  },
+  "must_stay_off": [
+    "CONFIG_NF_FLOW_TABLE_PROCFS",
+    "CONFIG_BRIDGE_NETFILTER"
+  ],
+  "inputs": {
+    "Module.symvers": "from the running device: /proc/kallsyms-derived build output, or pulled from the kernel tree's own Module.symvers",
+    "target.config": "/proc/config.gz of the running device"
+  },
+  "toolchain": {
+    "kind": "Android LLVM (clang) toolchain with LLVM=1 LLVM_IAS=1",
+    "note": "the SM8850 tree builds with LLVM=1; pass TOOLCHAIN=<dir with clang, llvm-ar, llvm-nm, ld.lld, llvm-readelf> to scripts/build-modules.sh"
+  }
+}

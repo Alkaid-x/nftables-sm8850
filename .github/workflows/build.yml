@@ -1,0 +1,103 @@
+name: build
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_ref:
+        description: "Alkaid-x/android_kernel_common_sm8850 ref"
+        required: false
+        default: "c2c864a53ba7d0577267c4a69590bd9a540ced58"
+      target_release:
+        description: "kernel.release of the device (leave empty to skip the gate)"
+        required: false
+        default: ""
+  push:
+    branches: [ main ]
+    paths:
+      - "patches/**"
+      - "configs/**"
+      - "scripts/**"
+      - "magisk/**"
+      - ".github/workflows/build.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout module repo
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libelf-dev libssl-dev pahole dwarves \
+            python3 zip git curl ca-certificates
+          # kmod gives us modinfo, which build-modules.sh uses for modules.dep
+          sudo apt-get install -y --no-install-recommends kmod
+
+      - name: Fetch Android LLVM toolchain
+        run: |
+          set -eu
+          REV=r530567
+          BASE=https://ci.android.com/builds/submitted/${REV}/linux/latest
+          mkdir -p /tmp/tc && cd /tmp/tc
+          curl -fsSL -o tc.tar.gz "${BASE}/clang-${REV}.tar.gz" || \
+            curl -fsSL -o tc.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-${REV}.tar.gz"
+          mkdir -p /opt/android-llvm
+          tar -xzf tc.tar.gz -C /opt/android-llvm
+          echo "/opt/android-llvm/bin" >> "$GITHUB_PATH"
+          /opt/android-llvm/bin/clang --version | head -2
+
+      - name: Clone SM8850 kernel tree
+        run: |
+          set -eu
+          REF="${{ inputs.kernel_ref || 'c2c864a53ba7d0577267c4a69590bd9a540ced58' }}"
+          git clone --depth 1 https://github.com/Alkaid-x/android_kernel_common_sm8850.git kernel
+          cd kernel
+          git fetch --depth 1 origin "$REF" || true
+          git checkout "$REF"
+          head -5 Makefile
+
+      - name: Apply ABI patches
+        run: sh scripts/apply-patches.sh kernel
+
+      - name: Build the 24 modules
+        env:
+          TARGET_RELEASE: ${{ inputs.target_release }}
+        run: |
+          set -eu
+          KERNEL_TREE="$PWD/kernel" \
+          TOOLCHAIN=/opt/android-llvm/bin \
+          OUT="$PWD/work/build-abi-port" \
+          DEST="$PWD/output/abi-port" \
+          JOBS="$(nproc)" \
+          ${TARGET_RELEASE:+TARGET_RELEASE="$TARGET_RELEASE"} \
+          sh scripts/build-modules.sh
+
+      - name: Package Magisk ZIP
+        run: |
+          set -eu
+          KO_DIR="$PWD/output/abi-port" sh scripts/package-magisk.sh
+          ls -l dist/
+          unzip -l dist/*.zip | head -40
+
+      - name: Show build report
+        if: always()
+        run: |
+          cat reports/abi-port-build-results.json || true
+          ls -l output/abi-port || true
+
+      - name: Upload Magisk ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: nftables-sm8850-magisk
+          path: |
+            dist/*.zip
+            output/abi-port/*.ko
+            output/abi-port/modules.dep
+            reports/abi-port-build-results.json
+          if-no-files-found: error
+          retention-days: 30

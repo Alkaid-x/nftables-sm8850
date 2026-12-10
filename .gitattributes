@@ -1,0 +1,21 @@
+# Shell scripts and Magisk files must keep LF endings: a CRLF in
+# post-fs-data.sh or update-binary breaks the shebang on device.
+* text=auto eol=lf
+
+*.sh                     text eol=lf
+*.patch                  text eol=lf
+*.fragment               text eol=lf
+*.prop                   text eol=lf
+*.json                   text eol=lf
+*.md                     text eol=lf
+*.yml                    text eol=lf
+*.c                      text eol=lf
+*.h                      text eol=lf
+*.py                     text eol=lf
+update-binary            text eol=lf
+updater-script           text eol=lf
+
+# never touched by EOL conversion
+*.ko                     binary
+*.zip                    binary
+*.gz                     binary
