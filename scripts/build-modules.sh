@@ -53,22 +53,21 @@ fi
 
 echo "== merge nftables fragment"
 cp "$OUT/.config" "$OUT/.config.orig"
-sh "$TREE/scripts/config" --file "$OUT/.config" \
+bash "$TREE/scripts/config" --file "$OUT/.config" \
     --set-str LOCALVERSION "-Brokestar" \
     --disable LOCALVERSION_AUTO
 while IFS= read -r line; do
     case "$line" in
-        ''|'#'*) continue ;;
-    esac
-    case "$line" in
         '# CONFIG_'*' is not set')
             key=$(printf '%s' "$line" | sed 's/^# \(CONFIG_[A-Za-z0-9_]*\) is not set$/\1/')
-            sh "$TREE/scripts/config" --file "$OUT/.config" --disable "${key#CONFIG_}"
+            bash "$TREE/scripts/config" --file "$OUT/.config" --disable "${key#CONFIG_}"
             ;;
-        CONFIG_*=m)  sh "$TREE/scripts/config" --file "$OUT/.config" --module  "${line%%=*}" ;;
-        CONFIG_*=y)  sh "$TREE/scripts/config" --file "$OUT/.config" --enable  "${line%%=*}" ;;
-        CONFIG_*=*)  sh "$TREE/scripts/config" --file "$OUT/.config" --set-str \
+        ''|'#'*) continue ;;
+        CONFIG_*=m)  bash "$TREE/scripts/config" --file "$OUT/.config" --module  "${line%%=*}" ;;
+        CONFIG_*=y)  bash "$TREE/scripts/config" --file "$OUT/.config" --enable  "${line%%=*}" ;;
+        CONFIG_*=*)  bash "$TREE/scripts/config" --file "$OUT/.config" --set-str \
                         "${line%%=*}" "$(printf '%s' "${line#*=}" | sed 's/^"//; s/"$//')" ;;
+        *) echo "unrecognised fragment line: $line" >&2; exit 1 ;;
     esac
 done < "$FRAGMENT"
 
@@ -82,19 +81,22 @@ $MAKE olddefconfig > "$ROOT/reports/logs/olddefconfig.log" 2>&1
 if [ ! -f "$OUT/vmlinux" ] && [ "${KEEP_BTF_MODULES:-0}" != 1 ]; then
     if grep -q '^CONFIG_DEBUG_INFO_BTF_MODULES=y' "$OUT/.config"; then
         echo "== no vmlinux in $OUT: disabling CONFIG_DEBUG_INFO_BTF_MODULES"
-        sh "$TREE/scripts/config" --file "$OUT/.config" --disable DEBUG_INFO_BTF_MODULES
+        bash "$TREE/scripts/config" --file "$OUT/.config" --disable DEBUG_INFO_BTF_MODULES
         $MAKE olddefconfig > "$ROOT/reports/logs/olddefconfig-btf.log" 2>&1
     fi
 fi
 
 for key in CONFIG_MODVERSIONS CONFIG_CFI_CLANG CONFIG_DEBUG_INFO_BTF \
            CONFIG_NF_TABLES CONFIG_NF_FLOW_TABLE CONFIG_NF_CONNTRACK_BRIDGE; do
-    want=y
-    [ "$key" = CONFIG_NF_TABLES ] && want=m
-    [ "$key" = CONFIG_NF_FLOW_TABLE ] && want=m
-    [ "$key" = CONFIG_NF_CONNTRACK_BRIDGE ] && want=m
+    case "$key" in
+        CONFIG_NF_TABLES|CONFIG_NF_FLOW_TABLE|CONFIG_NF_CONNTRACK_BRIDGE) want=m ;;
+        *)                                                            want=y ;;
+    esac
     got=$(grep -E "^$key=" "$OUT/.config" | head -1 | cut -d= -f2)
-    [ "$got" = "$want" ] || { echo "config $key is '$got', expected '$want'" >&2; exit 1; }
+    if [ "$got" != "$want" ]; then
+        echo "config $key is '$got', expected '$want'" >&2
+        exit 1
+    fi
 done
 grep -q '^# CONFIG_NF_FLOW_TABLE_PROCFS is not set' "$OUT/.config" || {
     echo "CONFIG_NF_FLOW_TABLE_PROCFS must stay off" >&2; exit 1; }
