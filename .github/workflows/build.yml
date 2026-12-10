@@ -34,6 +34,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc bison flex libelf-dev libssl-dev pahole dwarves \
+            libdw-dev \
             python3 zip unzip git curl ca-certificates kmod \
             clang-18 lld-18 llvm-18
 
