@@ -42,8 +42,14 @@ run_make() {
     if ! make -C "$TREE" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
             -j"$JOBS" "$@" > "$log" 2>&1; then
         echo "make failed: $*" >&2
+        # With -j the real diagnostic is rarely the last line: a parallel job
+        # keeps printing while another one has already failed. Pull the lines
+        # that actually carry the cause out of the middle of the log.
+        echo "--- error lines in $log ---" >&2
+        grep -n -iE 'error|fatal|no such file|not found|cannot|undefined|missing' \
+            "$log" | head -40 >&2 || true
         echo "--- tail of $log ---" >&2
-        tail -40 "$log" >&2
+        tail -60 "$log" >&2
         return 1
     fi
 }

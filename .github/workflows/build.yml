@@ -97,6 +97,17 @@ jobs:
           cat reports/abi-port-build-results.json || true
           ls -l output/abi-port || true
 
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nftables-sm8850-logs
+          path: |
+            reports/logs/
+            work/build-abi-port/.config
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload Magisk ZIP
         uses: actions/upload-artifact@v4
         with:
