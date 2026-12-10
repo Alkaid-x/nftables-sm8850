@@ -1,5 +1,7 @@
 # build artefacts
 /output/
+# a downloaded CI artefact placed here by hand; rebuild instead of committing
+*.zip
 /work/
 /dist/
 *.o
