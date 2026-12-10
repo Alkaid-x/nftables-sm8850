@@ -34,32 +34,39 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc bison flex libelf-dev libssl-dev pahole dwarves \
-            python3 zip git curl ca-certificates
-          # kmod gives us modinfo, which build-modules.sh uses for modules.dep
-          sudo apt-get install -y --no-install-recommends kmod
+            python3 zip unzip git curl ca-certificates kmod \
+            clang-18 lld-18 llvm-18
 
-      - name: Fetch Android LLVM toolchain
+      - name: Set up LLVM toolchain
         run: |
           set -eu
-          REV=r530567
-          BASE=https://ci.android.com/builds/submitted/${REV}/linux/latest
-          mkdir -p /tmp/tc && cd /tmp/tc
-          curl -fsSL -o tc.tar.gz "${BASE}/clang-${REV}.tar.gz" || \
-            curl -fsSL -o tc.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-${REV}.tar.gz"
-          mkdir -p /opt/android-llvm
-          tar -xzf tc.tar.gz -C /opt/android-llvm
-          echo "/opt/android-llvm/bin" >> "$GITHUB_PATH"
-          /opt/android-llvm/bin/clang --version | head -2
+          # Kbuild with LLVM=1 looks for unsuffixed tool names on PATH.
+          sudo mkdir -p /opt/llvm-bin
+          for t in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump \
+                   llvm-readelf llvm-strip llvm-ranlib llvm-dwarfdump llvm-nm; do
+            if [ -x "/usr/lib/llvm-18/bin/$t" ]; then
+              sudo ln -sf "/usr/lib/llvm-18/bin/$t" "/opt/llvm-bin/$t"
+            fi
+          done
+          echo "/opt/llvm-bin" >> "$GITHUB_PATH"
+          /opt/llvm-bin/clang --version | head -2
+          /opt/llvm-bin/ld.lld --version
 
       - name: Clone SM8850 kernel tree
         run: |
           set -eu
           REF="${{ inputs.kernel_ref || 'c2c864a53ba7d0577267c4a69590bd9a540ced58' }}"
-          git clone --depth 1 https://github.com/Alkaid-x/android_kernel_common_sm8850.git kernel
+          mkdir -p kernel
           cd kernel
-          git fetch --depth 1 origin "$REF" || true
-          git checkout "$REF"
+          git init -q
+          git remote add origin https://github.com/Alkaid-x/android_kernel_common_sm8850.git
+          git fetch --depth 1 origin "$REF"
+          git checkout -q FETCH_HEAD
           head -5 Makefile
+          echo "pinned: $(git rev-parse HEAD)"
+
+      - name: Check ABI patches apply cleanly
+        run: sh scripts/apply-patches.sh kernel --check
 
       - name: Apply ABI patches
         run: sh scripts/apply-patches.sh kernel
@@ -70,7 +77,7 @@ jobs:
         run: |
           set -eu
           KERNEL_TREE="$PWD/kernel" \
-          TOOLCHAIN=/opt/android-llvm/bin \
+          TOOLCHAIN=/opt/llvm-bin \
           OUT="$PWD/work/build-abi-port" \
           DEST="$PWD/output/abi-port" \
           JOBS="$(nproc)" \

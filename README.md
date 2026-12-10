@@ -136,6 +136,13 @@ compile either way.
 boot image you are running. CI builds without it, so its artifact is a structural smoke
 test — flash only a ZIP built with your own `Module.symvers`.
 
+Two things happen automatically when `HOST_SYMVERS` is absent:
+
+| Situation | What `build-modules.sh` does |
+| --- | --- |
+| No `HOST_SYMVERS` | adds `KBUILD_MODPOST_WARN=1`, so `scripts/Makefile.modpost` turns its missing-`Module.symvers` error into a warning |
+| No `$OUT/vmlinux` | disables `CONFIG_DEBUG_INFO_BTF_MODULES`, because pahole has no vmlinux BTF to resolve module ids against; set `KEEP_BTF_MODULES=1` to override |
+
 ## Install
 
 Flash `dist/nftables-sm8850-<release>.zip` from Magisk 20.4+ (or KernelSU) and reboot.
