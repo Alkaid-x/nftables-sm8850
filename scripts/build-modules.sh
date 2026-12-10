@@ -160,6 +160,10 @@ dir_of() {
 }
 
 EXPORTS="$ROOT/reports/abi-port-built-module-exports.symvers"
+
+# Modules whose exported symbols are imported by something built later. Only
+# these are checked: the other 18 are leaves that legitimately export nothing.
+MUST_EXPORT="nf_tables nft_fib nft_fib_ipv4 nft_fib_ipv6 nft_reject nf_flow_table"
 : > "$EXPORTS"
 rm -f "$DEST"/*.ko "$DEST"/modules.dep
 printf '[]\n' > "$ROOT/reports/abi-port-build-results.json"
@@ -186,10 +190,15 @@ for m in $MODULES; do
         own=$(awk -F'\t' -v n="$m" '{ b = $3; sub(/.*\//, "", b); sub(/\.(ko|o)$/, "", b);
                                       if (b == n) c++ } END { print c + 0 }' \
                "$TREE/$d/Module.symvers" 2>/dev/null || echo 0)
-        if [ "$own" = 0 ]; then
-            echo "WARNING: $m.ko contributed no exports; later modules that need" >&2
-            echo "         its symbols will fail to link against it" >&2
-        fi
+        case " $MUST_EXPORT " in
+            *" $m "*)
+                if [ "$own" = 0 ]; then
+                    echo "ERROR: $m.ko exports nothing, but later modules import its" >&2
+                    echo "       symbols; they will be built with unresolved references" >&2
+                    failed=1
+                fi
+                ;;
+        esac
         results="$results{\"module\":\"$m.ko\",\"exit_code\":0,\"source_directory\":\"$d\"},"
     else
         echo "FAILED: $m.ko (see reports/logs/build-$m.log)" >&2
