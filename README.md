@@ -76,10 +76,18 @@ tests/                           upstream contract/verify tests (MT6989, referen
 
 ### CI
 
-Push to `main` or run the `build` workflow by hand. It installs the host packages, fetches
-the Android LLVM toolchain, clones the pinned kernel commit, applies the patches, builds
-all 24 modules, packages the ZIP, and uploads it as the `nftables-sm8850-magisk` artifact.
+Push to `main` or run the `build` workflow by hand. It installs the host packages and the
+distribution `clang-18` / `lld-18` / `llvm-18` (symlinked into `/opt/llvm-bin`, because
+Kbuild with `LLVM=1` looks for unsuffixed tool names), clones the pinned kernel commit,
+applies the patches, builds all 24 modules, packages the ZIP, and uploads it as the
+`nftables-sm8850-magisk` artifact. `reports/logs/` and the final `.config` go up as
+`nftables-sm8850-logs` on every run, including failures.
 Set the `target_release` input to your device's `uname -r` to add the release gate.
+
+Host packages the tree needs beyond the usual kernel set: `libdw-dev` (plus `zlib1g-dev`)
+for `scripts/gendwarfksyms`, which the tree builds as a host program and whose
+`gendwarfksyms.h` includes `<dwarf.h>` and `<elfutils/libdw.h>`; and `pkg-config`, which
+`scripts/Makefile` uses to resolve `sign-file`'s libraries.
 
 ### Locally
 
@@ -135,6 +143,17 @@ compile either way.
 `disagrees about version of symbol`. Pull it from the kernel build that produced the
 boot image you are running. CI builds without it, so its artifact is a structural smoke
 test — flash only a ZIP built with your own `Module.symvers`.
+
+The 24 modules are built one `M=<dir> <name>.ko` invocation at a time, so no invocation
+sees another module's exports by default. After each module is linked, the script appends
+its own `Module.symvers` lines to `reports/abi-port-built-module-exports.symvers` and
+passes that file as `KBUILD_EXTRA_SYMBOLS` to every later module. `modpost` records the
+owning module as the object path with the extension stripped (`net/netfilter/nf_tables`),
+so the filter matches on the basename with any `.ko`/`.o` suffix removed. Six modules are
+on the import side of that chain and the build hard-fails if any of them exports nothing:
+`nf_tables`, `nft_fib`, `nft_fib_ipv4`, `nft_fib_ipv6`, `nft_reject`, `nf_flow_table`.
+The resulting `output/abi-port/modules.dep` is generated from the `depends=` field of each
+`.ko`, so it reflects what was actually resolved rather than a hand-written order.
 
 Two things happen automatically when `HOST_SYMVERS` is absent:
 
