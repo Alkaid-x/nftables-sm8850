@@ -174,10 +174,21 @@ for m in $MODULES; do
     # shellcheck disable=SC2086
     if run_make "$ROOT/reports/logs/build-$m.log" "M=$TREE/$d" "$m.ko" $extra $MODPOST_WARN; then
         cp "$TREE/$d/$m.ko" "$DEST/$m.ko"
-        # record this module's own exports for the next modules
+        # Record this module's own exports so the modules built after it can
+        # resolve them. modpost writes the owner as mod->name, which is the
+        # object path with the extension stripped (net/netfilter/nf_tables), so
+        # the filter has to drop the directory and any .ko/.o suffix.
         if [ -f "$TREE/$d/Module.symvers" ]; then
-            awk -F'\t' -v n="$m" '{ split($3, p, "/"); if (p[length(p)] == n ".ko") print }' \
+            awk -F'\t' -v n="$m" '{ b = $3; sub(/.*\//, "", b); sub(/\.(ko|o)$/, "", b);
+                                   if (b == n) print }' \
                 "$TREE/$d/Module.symvers" >> "$EXPORTS" || true
+        fi
+        own=$(awk -F'\t' -v n="$m" '{ b = $3; sub(/.*\//, "", b); sub(/\.(ko|o)$/, "", b);
+                                      if (b == n) c++ } END { print c + 0 }' \
+               "$TREE/$d/Module.symvers" 2>/dev/null || echo 0)
+        if [ "$own" = 0 ]; then
+            echo "WARNING: $m.ko contributed no exports; later modules that need" >&2
+            echo "         its symbols will fail to link against it" >&2
         fi
         results="$results{\"module\":\"$m.ko\",\"exit_code\":0,\"source_directory\":\"$d\"},"
     else
